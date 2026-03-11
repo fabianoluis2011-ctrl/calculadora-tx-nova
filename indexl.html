@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Dinâmica de Frete</title>
+    <style>
+        :root {
+            --primary: #111827;
+            --primary-hover: #374151;
+            --bg: #f3f4f6;
+            --surface: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+            --accent: #10b981;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .calculator-card {
+            background-color: var(--surface);
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .header {
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .header h2 {
+            margin: 0;
+            color: var(--text-main);
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .header p {
+            margin: 8px 0 0;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .prefix {
+            position: absolute;
+            left: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding: 12px 14px 12px 40px;
+            font-size: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-sizing: border-box;
+        }
+
+        .input-wrapper input.kg-input {
+            padding-left: 14px;
+            padding-right: 40px;
+        }
+
+        .suffix {
+            position: absolute;
+            right: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.1);
+        }
+
+        .result-box {
+            margin-top: 28px;
+            padding: 20px;
+            background-color: #f9fafb;
+            border-radius: 12px;
+            border: 1px dashed #d1d5db;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .result-box.active {
+            background-color: #ecfdf5;
+            border-color: #34d399;
+        }
+
+        .result-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .result-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .result-box.active .result-value {
+            color: var(--accent);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator-card">
+        <div class="header">
+            <h2>Cálculo de Frete</h2>
+            <p>Insira os dados abaixo para simular o valor</p>
+        </div>
+
+        <div class="input-group">
+            <label for="valor">Valor Comercializado</label>
+            <div class="input-wrapper">
+                <span class="prefix">R$</span>
+                <input type="number" id="valor" placeholder="0,00" min="0" step="0.01">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="peso">Peso do Produto</label>
+            <div class="input-wrapper">
+                <input type="number" id="peso" class="kg-input" placeholder="0.00" min="0" step="0.1">
+                <span class="suffix">kg</span>
+            </div>
+        </div>
+
+        <div class="result-box" id="result-box">
+            <div class="result-label">Custo do Frete</div>
+            <div class="result-value" id="frete-valor">R$ 0,00</div>
+        </div>
+    </div>
+
+    <script>
+        // Tabela de fretes mapeada a partir do documento
+        const tabelaFretes = [
+            { maxW: 0.3, prices: [5.65, 6.55, 7.75, 18.52, 21.52, 24.67, 27.67, 31.42] },
+            { maxW: 0.5, prices: [5.95, 6.65, 7.85, 19.87, 23.17, 26.47, 29.77, 33.82] },
+            { maxW: 1.0, prices: [6.05, 6.75, 7.95, 20.77, 24.22, 27.67, 31.12, 35.47] },
+            { maxW: 1.5, prices: [6.15, 6.85, 8.05, 21.22, 24.67, 28.27, 31.72, 36.97] },
+            { maxW: 2.0, prices: [6.25, 6.95, 8.15, 21.67, 25.27, 28.87, 32.47, 36.97] },
+            { maxW: 3.0, prices: [6.35, 7.95, 8.55, 23.62, 27.52, 31.57, 35.47, 39.37] },
+            { maxW: 4.0, prices: [6.45, 8.15, 8.95, 25.57, 29.77, 33.97, 38.32, 42.52] },
+            { maxW: 5.0, prices: [6.55, 8.35, 9.75, 27.67, 32.32, 36.97, 41.62, 46.12] },
+            { maxW: 6.0, prices: [6.65, 8.55, 9.95, 38.17, 42.82, 48.97, 53.62, 59.62] },
+            { maxW: 7.0, prices: [6.75, 8.75, 10.15, 40.57, 46.57, 54.07, 60.07, 66.07] },
+            { maxW: 8.0, prices: [6.85, 8.95, 10.35, 43.27, 50.47, 57.67, 64.87, 72.07] },
+            { maxW: 9.0, prices: [6.95, 9.15, 10.55, 44.47, 51.82, 59.32, 66.67, 74.02] },
+            { maxW: 11.0, prices: [7.05, 9.55, 10.95, 61.87, 72.07, 82.42, 92.62, 102.97] },
+            { maxW: 13.0, prices: [7.15, 9.95, 11.35, 63.22, 73.87, 84.37, 94.87, 105.37] },
+            { maxW: 15.0, prices: [7.25, 10.15, 11.55, 67.57, 78.67, 89.92, 101.17, 112.42] },
+            { maxW: 17.0, prices: [7.35, 10.35, 11.75, 72.82, 84.07, 95.32, 106.12, 117.97] },
+            { maxW: 20.0, prices: [7.45, 10.55, 11.95, 82.12, 95.77, 109.42, 123.07, 136.72] },
+            { maxW: 25.0, prices: [7.65, 10.95, 12.15, 96.07, 112.57, 127.12, 143.02, 158.92] },
+            { maxW: 30.0, prices: [7.75, 11.15, 12.35, 98.92, 113.17, 128.32, 144.37, 160.42] },
+            { maxW: 40.0, prices: [7.85, 11.35, 12.55, 101.62, 118.42, 133.42, 148.72, 160.57] },
+            { maxW: 50.0, prices: [7.95, 11.55, 12.75, 105.37, 121.57, 138.07, 153.82, 166.12] },
+            { maxW: 60.0, prices: [8.05, 11.75, 12.95, 112.42, 129.67, 147.22, 164.02, 177.22] },
+            { maxW: 70.0, prices: [8.15, 11.95, 13.15, 120.37, 139.42, 157.57, 175.72, 189.82] },
+            { maxW: 80.0, prices: [8.25, 12.15, 13.35, 125.92, 145.57, 164.77, 183.67, 198.37] },
+            { maxW: 90.0, prices: [8.35, 12.35, 13.55, 139.87, 161.17, 183.07, 204.07, 220.42] },
+            { maxW: 100.0, prices: [8.45, 12.55, 13.75, 159.82, 185.92, 209.32, 233.32, 251.92] },
+            { maxW: 125.0, prices: [8.55, 12.75, 13.95, 178.87, 207.07, 234.07, 260.92, 281.92] },
+            { maxW: 150.0, prices: [8.65, 12.75, 14.15, 189.82, 219.22, 248.47, 276.97, 299.17] },
+            { maxW: Infinity, prices: [8.75, 12.75, 14.35, 249.22, 288.67, 326.32, 363.82, 392.92] }
+        ];
+
+        function getFaixaValorIndex(valor) {
+            if (valor <= 18.99) return 0;
+            if (valor <= 48.99) return 1;
+            if (valor <= 78.99) return 2;
+            if (valor <= 99.99) return 3;
+            if (valor <= 119.99) return 4;
+            if (valor <= 149.99) return 5;
+            if (valor <= 199.99) return 6;
+            return 7; // A partir de R$ 200
+        }
+
+        function calcularFrete() {
+            const valorInput = document.getElementById('valor').value;
+            const pesoInput = document.getElementById('peso').value;
+            const resultElement = document.getElementById('frete-valor');
+            const resultBox = document.getElementById('result-box');
+
+            const valor = parseFloat(valorInput);
+            const peso = parseFloat(pesoInput);
+
+            // Verifica se os inputs são válidos
+            if (isNaN(valor) || isNaN(peso) || valor <= 0 || peso <= 0) {
+                resultElement.textContent = "R$ 0,00";
+                resultBox.classList.remove('active');
+                return;
+            }
+
+            // Encontra o índice da coluna (Faixa de Valor)
+            const columnIndex = getFaixaValorIndex(valor);
+
+            // Encontra a linha correta pelo Peso
+            const row = tabelaFretes.find(faixa => peso <= faixa.maxW);
+
+            if (row) {
+                const frete = row.prices[columnIndex];
+                resultElement.textContent = `R$ ${frete.toFixed(2).replace('.', ',')}`;
+                resultBox.classList.add('active');
+            }
+        }
+
+        // Adiciona eventos para calcular fluidamente enquanto o usuário digita
+        document.getElementById('valor').addEventListener('input', calcularFrete);
+        document.getElementById('peso').addEventListener('input', calcularFrete);
+    </script>
+</body>
+</html>
